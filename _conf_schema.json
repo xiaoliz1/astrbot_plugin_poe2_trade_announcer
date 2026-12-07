@@ -4,19 +4,71 @@
     "description": "启用交易历史轮询和成交提醒",
     "default": false,
     "obvious_hint": true,
-    "hint": "首次启动不会补发旧交易，只会建立基线。"
+    "hint": "开启后才会轮询成交历史；首次检查仅建立基线，不会补发旧交易。"
+  },
+  "server_region": {
+    "type": "string",
+    "description": "PoE2 区服选择",
+    "default": "international",
+    "options": ["international", "cn"],
+    "obvious_hint": true,
+    "hint": "international = 国际服（pathofexile.com）；cn = 腾讯国服（poe.game.qq.com）。"
+  },
+  "language": {
+    "type": "string",
+    "description": "通知与物品名显示语言",
+    "default": "zh-CN",
+    "options": ["zh-CN", "zh-TW"],
+    "hint": "zh-CN = 简体中文（默认）；zh-TW = 繁体中文。未收录的英文物品/通货会自动保留原名。"
+  },
+  "league_override": {
+    "type": "string",
+    "description": "手动指定赛季名（留空自动识别）",
+    "default": "",
+    "hint": "国际服优先从 Poe2Scout 自动识别并自动回退 GGG 官网；国服从 poe.game.qq.com 自动识别。"
+  },
+  "cn_divine_exalted_rate": {
+    "type": "float",
+    "description": "国服参考汇率：1 神圣石 ≈ 多少崇高石（可选，0 表示不换算）",
+    "default": 0.0,
+    "hint": "仅国服生效，用于跨通货门槛过滤和总收益折合神圣石估算。"
   },
   "poe2_session_id": {
     "type": "string",
     "description": "旧版管理员账号的 POESESSID（可选）",
     "default": "",
     "obvious_hint": true,
-    "hint": "仅用于兼容旧版管理员订阅；普通用户请私聊机器人使用 /poe2交易设置，禁止在群聊中发送。"
+    "hint": "仅用于兼容旧版管理员订阅；普通用户请私聊机器人使用 /poe2交易设置，严禁发在群聊中。"
   },
   "poll_interval_minutes": {
     "type": "int",
-    "description": "轮询间隔（分钟，最低 15 分钟）",
+    "description": "轮询间隔（分钟，5-60，默认 15 分钟）",
     "default": 15,
-    "hint": "插件会将小于 15 的值按 15 分钟处理，避免过于频繁访问交易 API。"
+    "hint": "多账号间自动错峰请求并遵守官方 Retry-After 限流头，防止 429 封 IP。"
+  },
+  "default_min_price_divine": {
+    "type": "float",
+    "description": "全局默认最低成交提醒价（神圣石等效价，0 表示不限）",
+    "default": 0.0,
+    "hint": "设为 1 表示默认只推送 ≥1 神圣石（或等值崇高/混沌）的成交；群友也可用 /poe2交易门槛 单独设置。"
+  },
+  "card_image_enabled": {
+    "type": "bool",
+    "description": "以 PoE2 暗黑卡片图片发送成交通知与历史",
+    "default": true,
+    "obvious_hint": true,
+    "hint": "开启后自动渲染含物品图标、稀有度边框、折合神圣石汇总的 PNG 卡片图；无字体或失败时自动回退纯文字。"
+  },
+  "card_font_path": {
+    "type": "string",
+    "description": "可选自定义中文字体文件路径（.ttf/.otf/.ttc）",
+    "default": "",
+    "hint": "留空自动检测系统字体，精简 Docker 环境会自动下载 NotoSansSC。"
+  },
+  "proxy_url": {
+    "type": "string",
+    "description": "可选 HTTP 代理地址（如 http://127.0.0.1:7890）",
+    "default": "",
+    "hint": "无法直连 pathofexile.com 或 api.poe2scout.com 时可在此填写代理。"
   }
 }

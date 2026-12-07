@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PoE2 交易提醒后台</title>
+<script src="/api/plugin/page/bridge-sdk.js"></script>
+<style>
+  :root {
+    --bg: #0b0d13;
+    --bg-card: #141824;
+    --bg-card-2: #191e2d;
+    --bg-input: #0e111a;
+    --border: #262e42;
+    --gold: #c89b3c;
+    --gold-bright: #ffd166;
+    --text: #f0e8d8;
+    --muted: #8f9bb3;
+    --green: #3ddc97;
+    --red: #ff6b6b;
+    --blue: #7aa2ff;
+    --unique: #e89246;
+    --rare: #f5d878;
+    --magic: #8fb4ff;
+    --gem: #52d1c6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: radial-gradient(circle at 15% 0%, #1a1728 0%, var(--bg) 45%);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(14, 17, 26, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 22px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, #c89b3c, #7a5818);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: #0b0d13; font-size: 15px;
+    box-shadow: 0 0 18px rgba(200, 155, 60, 0.25);
+  }
+  .brand h1 { font-size: 17px; }
+  .brand .sub { font-size: 12px; color: var(--muted); }
+  .top-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: #1d2334; border: 1px solid var(--border); color: var(--text);
+  }
+  .pill.gold { background: rgba(200,155,60,0.14); border-color: rgba(200,155,60,0.45); color: var(--gold-bright); }
+  .pill.green { background: rgba(61,220,151,0.12); border-color: rgba(61,220,151,0.4); color: var(--green); }
+  .pill.red { background: rgba(255,107,107,0.12); border-color: rgba(255,107,107,0.4); color: var(--red); }
+  .pill.blue { background: rgba(122,162,255,0.12); border-color: rgba(122,162,255,0.4); color: var(--blue); }
+
+  .container { max-width: 1320px; margin: 0 auto; padding: 18px 22px 56px; }
+  .banner-warn {
+    background: rgba(255, 107, 107, 0.1);
+    border: 1px solid rgba(255, 107, 107, 0.4);
+    border-left: 4px solid var(--red);
+    border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;
+    font-size: 13px; color: #ffb4b4; display: none;
+  }
+  .banner-warn.show { display: block; }
+
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin-bottom: 18px;
+  }
+  .stat-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 13px 16px;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .stat-val { font-size: 21px; font-weight: 700; color: var(--text); }
+  .stat-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .tabs {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); margin-bottom: 18px; padding-bottom: 10px;
+  }
+  .tab-btn {
+    background: transparent; border: 1px solid transparent;
+    color: var(--muted); padding: 8px 15px; border-radius: 8px;
+    cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.15s;
+  }
+  .tab-btn:hover { color: var(--text); background: var(--bg-card); }
+  .tab-btn.active {
+    background: rgba(200, 155, 60, 0.16);
+    border-color: rgba(200, 155, 60, 0.5);
+    color: var(--gold-bright);
+  }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .input, select {
+    background: var(--bg-input); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 8px 12px; font-size: 13px; outline: none;
+  }
+  .input:focus, select:focus { border-color: var(--gold); }
+  .btn {
+    background: #1f2638; border: 1px solid var(--border); color: var(--text);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .btn:hover { background: #29324a; border-color: #3d4b6e; }
+  .btn.primary { background: linear-gradient(135deg, #c89b3c, #9e7422); border-color: #d9b056; color: #0c0e14; }
+  .btn.danger { background: rgba(255,107,107,0.14); border-color: rgba(255,107,107,0.45); color: #ff8e8e; }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; user-select: none; }
+
+  .sort-bar {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    margin-bottom: 14px; padding: 8px 12px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .sort-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .sort-chip {
+    background: #1a2030; border: 1px solid var(--border); color: var(--muted);
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .sort-chip.active { background: rgba(200,155,60,0.18); border-color: var(--gold); color: var(--gold-bright); }
+  .sort-meta { font-size: 12px; color: var(--muted); }
+
+  .feed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+  .item-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-left: 4px solid var(--border);
+    border-radius: 12px; padding: 14px; display: flex; gap: 14px;
+  }
+  .item-card.r-传奇, .item-card.r-傳奇 { border-color: rgba(232,146,70,0.45); border-left-color: var(--unique); }
+  .item-card.r-稀有 { border-color: rgba(245,216,120,0.4); border-left-color: var(--rare); }
+  .item-card.r-魔法 { border-color: rgba(143,180,255,0.4); border-left-color: var(--magic); }
+  .item-card.r-宝石, .item-card.r-寶石 { border-color: rgba(82,209,198,0.4); border-left-color: var(--gem); }
+  .item-icon {
+    width: 68px; height: 68px; flex-shrink: 0; background: #0a0c12;
+    border: 1px solid var(--border); border-radius: 9px;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .item-icon img { max-width: 60px; max-height: 60px; object-fit: contain; }
+  .item-body { flex: 1; min-width: 0; }
+  .item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .item-name { font-size: 15.5px; font-weight: 700; word-break: break-word; }
+  .r-传奇 .item-name, .r-傳奇 .item-name { color: var(--unique); }
+  .r-稀有 .item-name { color: var(--rare); }
+  .r-魔法 .item-name { color: var(--magic); }
+  .r-宝石 .item-name, .r-寶石 .item-name { color: var(--gem); }
+  .price-tag {
+    flex-shrink: 0; background: #261f12; border: 1px solid var(--gold);
+    color: var(--gold-bright); padding: 3px 9px; border-radius: 7px;
+    font-size: 13px; font-weight: 700; text-align: right;
+  }
+  .price-tag small { display: block; font-size: 11px; color: #ccb683; font-weight: 400; }
+  .item-meta { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  .table-wrap { overflow-x: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid #202739; vertical-align: middle; }
+  th { color: var(--muted); font-size: 12px; font-weight: 600; background: #111520; }
+  tr:last-child td { border-bottom: none; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+  .panel h3 { font-size: 15px; margin-bottom: 12px; color: var(--gold-bright); }
+  .kv-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #202738; font-size: 13px; }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-row span:first-child { color: var(--muted); }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: var(--bg-card-2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 22px; width: 100%; max-width: 430px;
+  }
+  .modal h3 { font-size: 16px; margin-bottom: 12px; color: var(--gold-bright); }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .field .input { width: 100%; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 200;
+    background: #1f273c; border: 1px solid var(--gold); color: var(--text);
+    padding: 10px 16px; border-radius: 10px; font-size: 13px;
+    opacity: 0; transform: translateY(10px); transition: all 0.2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .empty { text-align: center; padding: 42px 20px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">💰</div>
+    <div>
+      <h1>PoE2 交易提醒后台</h1>
+      <div class="sub" id="topSub">正在连接插件状态…</div>
+    </div>
+  </div>
+  <div class="top-badges">
+    <span class="pill gold" id="badgeRegion">区服：-</span>
+    <span class="pill blue" id="badgeLeague">赛季：-</span>
+    <span class="pill green" id="badgeAccounts">账号：-</span>
+    <label class="switch"><input type="checkbox" id="autoRefresh" checked> 自动刷新</label>
+    <button class="btn sm" onclick="refreshAll()">刷新</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="banner-warn" id="warnBanner"></div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">绑定账号（有效 / 总计）</div>
+      <div class="stat-val" id="statAccounts">-</div>
+      <div class="stat-sub" id="statInvalid">失效账号：0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">成交笔数（今日 / 累计）</div>
+      <div class="stat-val" id="statTrades">-</div>
+      <div class="stat-sub" id="statInterval">轮询间隔：-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">收益折合（累计神圣石）</div>
+      <div class="stat-val" id="statDivTotal">-</div>
+      <div class="stat-sub" id="statDivToday">今日收益：-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">参考汇率</div>
+      <div class="stat-val" id="statRate">-</div>
+      <div class="stat-sub" id="statChaos">-</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="trades">💰 成交明细流</button>
+    <button class="tab-btn" data-tab="accounts">👥 绑定账号与收益</button>
+    <button class="tab-btn" data-tab="system">⚙️ 系统与限流</button>
+  </div>
+
+  <!-- Tab 1: Trades -->
+  <div class="tab-pane active" id="pane-trades">
+    <div class="toolbar">
+      <input class="input" id="tradeSearch" placeholder="搜索物品名 / 卖家昵称…" style="min-width:200px" oninput="debouncedLoadTrades()">
+      <select id="tradeUser" onchange="loadTrades()"><option value="">全部用户</option></select>
+      <select id="tradeScope" onchange="loadTrades()">
+        <option value="all">全部缓存</option>
+        <option value="today">仅今日</option>
+        <option value="week">近 7 天</option>
+      </select>
+      <select id="tradeCurrency" onchange="syncTradeChips(); loadTrades()">
+        <option value="">全部通货</option>
+        <option value="divine">💎 仅神圣石</option>
+        <option value="exalted">⚡ 仅崇高石</option>
+        <option value="chaos">🌀 仅混沌石</option>
+        <option value="mirror">🪞 仅魔镜</option>
+      </select>
+      <select id="tradeSort" onchange="syncTradeChips(); loadTrades()">
+        <option value="time_desc">🕒 时间：最新优先</option>
+        <option value="time_asc">🕒 时间：最早优先</option>
+        <option value="price_desc">💰 价格：从高到低</option>
+        <option value="price_asc">💰 价格：从低到高</option>
+      </select>
+      <input class="input" id="tradeMinDiv" type="number" min="0" step="1" placeholder="最低神圣石" style="width:110px" oninput="debouncedLoadTrades()">
+      <button class="btn" onclick="loadTrades()">刷新列表</button>
+    </div>
+    <div class="sort-bar">
+      <div class="sort-chips">
+        <button class="sort-chip active" id="chip-time_desc" onclick="setTradeSort('time_desc')">🕒 最新成交</button>
+        <button class="sort-chip" id="chip-time_asc" onclick="setTradeSort('time_asc')">🕒 最早成交</button>
+        <button class="sort-chip" id="chip-price_desc" onclick="setTradeSort('price_desc')">💰 价格高→低</button>
+        <button class="sort-chip" id="chip-price_asc" onclick="setTradeSort('price_asc')">💰 价格低→高</button>
+        <button class="sort-chip" id="chip-divine" onclick="toggleTradeDivine()">💎 仅看神圣石</button>
+      </div>
+      <div class="sort-meta" id="tradesMeta">共 0 笔</div>
+    </div>
+    <div class="feed-grid" id="tradesGrid"></div>
+  </div>
+
+  <!-- Tab 2: Accounts -->
+  <div class="tab-pane" id="pane-accounts">
+    <div class="toolbar">
+      <button class="btn" onclick="loadAccounts()">刷新账号列表</button>
+      <span style="font-size:12px;color:var(--muted)">所有 POESESSID 均脱敏隐藏，仅显示 8 位哈希指纹。群友通过私聊 <code>/poe2交易设置 &lt;POESESSID&gt;</code> 自动绑定。</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>用户 / 账号</th>
+            <th>会话状态</th>
+            <th>订阅数</th>
+            <th>最低提醒门槛</th>
+            <th>成交与折合收益</th>
+            <th>最近检查</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="accountsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab 3: System -->
+  <div class="tab-pane" id="pane-system">
+    <div class="panel">
+      <h3>📡 插件运行与限流状态</h3>
+      <div id="systemDetails"></div>
+      <div class="toolbar" style="margin-top:14px;margin-bottom:0">
+        <button class="btn primary" onclick="refreshLeagueNow()">🔄 强制刷新赛季与汇率</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Threshold Modal -->
+<div class="modal-bg" id="threshModal">
+  <div class="modal">
+    <h3>⚙️ 修改最低成交提醒门槛</h3>
+    <input type="hidden" id="tmAccountKey">
+    <div class="field">
+      <label id="tmOwnerLabel">账号</label>
+      <input class="input" id="tmThreshold" placeholder="例如：1d、50e、20c、0（不限）" onkeydown="if(event.key==='Enter')submitThreshold()">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('threshModal')">取消</button>
+      <button class="btn primary" onclick="submitThreshold()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- In-page Confirm Modal -->
+<div class="modal-bg" id="confirmModal">
+  <div class="modal">
+    <h3 id="confirmTitle">确认操作</h3>
+    <p id="confirmMessage" style="font-size:13.5px;line-height:1.6"></p>
+    <div class="modal-actions">
+      <button class="btn" onclick="resolveConfirm(false)">取消</button>
+      <button class="btn danger" id="confirmOkBtn" onclick="resolveConfirm(true)">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+function getAstrBridge() {
+  const b = window.AstrBotPluginView || window.AstrBotPluginPage || null;
+  return (b && typeof b.apiGet === 'function') ? b : null;
+}
+
+let stateAccounts = [];
+let _confirmResolver = null;
+let _tradeDebounce = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+function showConfirm(title, message, okLabel = '确认') {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMessage').textContent = message;
+  document.getElementById('confirmOkBtn').textContent = okLabel;
+  document.getElementById('confirmModal').classList.add('show');
+  return new Promise(resolve => { _confirmResolver = resolve; });
+}
+
+function resolveConfirm(ok) {
+  closeModal('confirmModal');
+  const fn = _confirmResolver;
+  _confirmResolver = null;
+  if (typeof fn === 'function') fn(!!ok);
+}
+
+async function apiGet(endpoint, params = {}) {
+  const clean = endpoint.replace(/^\/+/, '');
+  const bridge = getAstrBridge();
+  if (bridge) return await bridge.apiGet(clean, params);
+  const qs = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+  });
+  const res = await fetch('/api/' + clean + (qs.toString() ? '?' + qs.toString() : ''));
+  const body = await res.json().catch(() => ({status: 'error', message: '无效响应'}));
+  if (!res.ok || body.status === 'error') throw new Error(body.message || `HTTP ${res.status}`);
+  return body.data !== undefined ? body.data : body;
+}
+
+async function apiPost(endpoint, payload = {}) {
+  const clean = endpoint.replace(/^\/+/, '');
+  const bridge = getAstrBridge();
+  if (bridge) return await bridge.apiPost(clean, payload);
+  const res = await fetch('/api/' + clean, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload || {}),
+  });
+  const body = await res.json().catch(() => ({status: 'error', message: '无效响应'}));
+  if (!res.ok || body.status === 'error') throw new Error(body.message || `HTTP ${res.status}`);
+  return body.data !== undefined ? body.data : body;
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+function debouncedLoadTrades() {
+  clearTimeout(_tradeDebounce);
+  _tradeDebounce = setTimeout(() => loadTrades(), 250);
+}
+
+function syncTradeChips() {
+  const sortVal = document.getElementById('tradeSort').value || 'time_desc';
+  const curVal = document.getElementById('tradeCurrency').value || '';
+  ['time_desc', 'time_asc', 'price_desc', 'price_asc'].forEach(k => {
+    const el = document.getElementById('chip-' + k);
+    if (el) el.classList.toggle('active', sortVal === k);
+  });
+  const divEl = document.getElementById('chip-divine');
+  if (divEl) divEl.classList.toggle('active', curVal === 'divine');
+}
+
+function setTradeSort(mode) {
+  document.getElementById('tradeSort').value = mode;
+  syncTradeChips();
+  loadTrades();
+}
+
+function toggleTradeDivine() {
+  const sel = document.getElementById('tradeCurrency');
+  sel.value = sel.value === 'divine' ? '' : 'divine';
+  syncTradeChips();
+  loadTrades();
+}
+
+async function loadOverview() {
+  const d = await apiGet('overview');
+  document.getElementById('topSub').textContent = `${d.region_label} · ${d.server_base}`;
+  document.getElementById('badgeRegion').textContent = `区服：${d.region_label}`;
+  document.getElementById('badgeLeague').textContent = `赛季：${d.league || '未识别'}`;
+  document.getElementById('badgeAccounts').textContent = `正常账号：${d.valid_accounts}/${d.total_accounts}`;
+
+  const warnEl = document.getElementById('warnBanner');
+  if (d.warnings && d.warnings.length) {
+    warnEl.innerHTML = '<strong>⚠ 诊断提示：</strong> ' + d.warnings.map(esc).join(' ； ');
+    warnEl.classList.add('show');
+  } else {
+    warnEl.classList.remove('show');
+  }
+
+  document.getElementById('statAccounts').textContent = `${d.valid_accounts} / ${d.total_accounts}`;
+  document.getElementById('statInvalid').textContent = d.invalid_accounts > 0 ? `失效账号：${d.invalid_accounts} 个` : '全部会话正常';
+  document.getElementById('statTrades').textContent = `${d.today_trades} / ${d.total_trades}`;
+  document.getElementById('statInterval').textContent = `轮询间隔：每 ${d.poll_interval_minutes} 分钟`;
+  document.getElementById('statDivTotal').textContent = `≈ ${d.total_divine} D`;
+  document.getElementById('statDivToday').textContent = `今日收益：≈ ${d.today_divine} D`;
+  document.getElementById('statRate').textContent = d.rates.divine_in_exalted > 0 ? `1 D ≈ ${d.rates.divine_in_exalted} E` : '暂无汇率';
+  document.getElementById('statChaos').textContent = d.rates.divine_in_chaos > 0 ? `1 D ≈ ${d.rates.divine_in_chaos} C` : '-';
+
+  const rows = [
+    ['监控总开关', d.monitor_enabled ? '<span class="pill green">运行中</span>' : '<span class="pill red">未开启</span>'],
+    ['区服与接口域名', `${esc(d.region_label)}（${esc(d.server_base)}）`],
+    ['当前赛季', esc(d.league || '未识别')],
+    ['显示语言', esc(d.language)],
+    ['卡片图片推送', d.card_image_enabled ? '<span class="pill green">已开启</span>' : '<span class="pill">纯文字模式</span>'],
+    ['全局最低提醒门槛', d.default_min_price_divine > 0 ? `≥ ${d.default_min_price_divine} 神圣石` : '不限（按各用户门槛）'],
+    ['限流冷却状态', d.rate_limit_remaining_seconds > 0 ? `<span class="pill red">冷却中（剩余 ${d.rate_limit_remaining_seconds}s）</span>` : '<span class="pill green">正常</span>'],
+  ];
+  if (d.league_error) rows.push(['赛季识别告警', `<span style="color:var(--red)">${esc(d.league_error)}</span>`]);
+  document.getElementById('systemDetails').innerHTML = rows
+    .map(([k, v]) => `<div class="kv-row"><span>${k}</span><span>${v}</span></div>`).join('');
+}
+
+async function loadAccounts() {
+  const list = await apiGet('accounts');
+  stateAccounts = Array.isArray(list) ? list : [];
+
+  const sel = document.getElementById('tradeUser');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">全部用户</option>' + stateAccounts.map(a => `<option value="${esc(a.account_key)}">${esc(a.owner_name)}</option>`).join('');
+  sel.value = prev;
+
+  const tbody = document.getElementById('accountsBody');
+  if (!stateAccounts.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">尚无用户绑定 POESESSID。请私聊机器人发送 /poe2交易设置 &lt;POESESSID&gt;。</td></tr>';
+    return;
+  }
+  tbody.innerHTML = stateAccounts.map(a => {
+    const statusPill = a.session_invalid
+      ? '<span class="pill red">🔴 已失效</span>'
+      : (a.has_session ? '<span class="pill green">🟢 正常轮询</span>' : '<span class="pill">⚪ 未绑定</span>');
+    const errHtml = a.last_error ? `<div style="color:var(--red);font-size:11px;margin-top:3px">⚠ ${esc(a.last_error)}</div>` : '';
+    const revSub = a.revenue_parts && a.revenue_parts.length
+      ? `<div style="font-size:11.5px;color:var(--muted)">${esc(a.revenue_parts.slice(0, 3).join(' + '))}</div>` : '';
+    return `
+      <tr>
+        <td>
+          <div style="font-weight:700">${esc(a.owner_name)} ${a.fp_short ? `<span style="font-family:monospace;font-size:11px;color:var(--muted)">#${esc(a.fp_short)}</span>` : ''}</div>
+          <div style="font-family:monospace;font-size:11.5px;color:var(--muted)">${esc(a.account_key)}</div>
+          ${errHtml}
+        </td>
+        <td>${statusPill}</td>
+        <td>${a.subscriber_count} 个会话</td>
+        <td>${esc(a.threshold_text)}</td>
+        <td>
+          <div><strong>${a.trade_count} 笔</strong>（今日 ${a.today_count}）· <span style="color:var(--gold-bright)">≈ ${a.total_divine} D</span></div>
+          ${revSub}
+        </td>
+        <td style="font-size:12px;color:var(--muted)">${esc((a.last_success_at || '尚无').replace('T', ' ').slice(0, 16))}</td>
+        <td>
+          <div class="actions">
+            <button class="btn sm" data-ak="${esc(a.account_key)}" onclick="checkAccount(this.dataset.ak, this)">立即检查</button>
+            <button class="btn sm" data-ak="${esc(a.account_key)}" onclick="openThreshModal(this.dataset.ak)">改门槛</button>
+            ${a.can_remind ? `<button class="btn sm" data-ak="${esc(a.account_key)}" onclick="remindAccount(this.dataset.ak, this)">📩 催更新</button>` : ''}
+            ${a.can_delete ? `<button class="btn sm danger" data-ak="${esc(a.account_key)}" onclick="deleteAccount(this.dataset.ak)">清除</button>` : ''}
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+async function loadTrades() {
+  syncTradeChips();
+  const params = {
+    account: document.getElementById('tradeUser').value,
+    scope: document.getElementById('tradeScope').value,
+    currency: document.getElementById('tradeCurrency').value,
+    sort: document.getElementById('tradeSort').value,
+    q: document.getElementById('tradeSearch').value.trim(),
+  };
+  const minDiv = document.getElementById('tradeMinDiv').value.trim();
+  if (minDiv && Number(minDiv) > 0) params.min_divine = minDiv;
+
+  const res = await apiGet('trades', params);
+  const items = (res && res.items) ? res.items : [];
+  document.getElementById('tradesMeta').textContent = `匹配 ${res.total || items.length} 笔 · 合计 ≈ ${res.total_divine || 0} 神圣石`;
+  const grid = document.getElementById('tradesGrid');
+  if (!items.length) {
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1">暂无符合条件的成交记录。</div>';
+    return;
+  }
+  grid.innerHTML = items.map(it => {
+    const iconHtml = it.icon ? `<img src="${esc(it.icon)}" alt="" loading="lazy">` : `<span style="color:var(--muted);font-size:12px">${esc(it.rarity_zh)}</span>`;
+    const divEst = (it.divine_value && it.price_currency !== 'divine' && it.divine_value >= 0.01)
+      ? `<small>≈ ${Number(it.divine_value).toFixed(2)} 神圣石</small>` : '';
+    return `
+      <div class="item-card r-${esc(it.rarity_zh)}">
+        <div class="item-icon">${iconHtml}</div>
+        <div class="item-body">
+          <div class="item-head">
+            <div class="item-name">${esc(it.item_name)}</div>
+            <div class="price-tag">${esc(it.price_text)}${divEst}</div>
+          </div>
+          <div class="item-meta">
+            <span class="pill" style="padding:1px 7px;font-size:11px">${esc(it.rarity_zh)}</span>
+            ${it.ilvl ? `<span>物等 ${esc(it.ilvl)}</span>` : ''}
+            ${it.corrupted ? '<span class="pill red" style="padding:1px 7px;font-size:11px">已腐化</span>' : ''}
+            <span>👤 ${esc(it.owner_name)}</span>
+            <span>🕒 ${esc(it.time_local)}</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function checkAccount(ak, btn) {
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '检查中…';
+  try {
+    const res = await apiPost('accounts/check', {account_key: ak});
+    showToast(`检查完成，当前缓存 ${res.trade_count} 笔成交`);
+    await refreshAll();
+  } catch (e) { showToast('检查失败：' + e.message); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+
+function openThreshModal(ak) {
+  const a = stateAccounts.find(x => x.account_key === ak);
+  if (!a) return;
+  const sfx = {divine: 'd', exalted: 'e', chaos: 'c'}[a.min_price_currency] || 'd';
+  document.getElementById('tmAccountKey').value = ak;
+  document.getElementById('tmOwnerLabel').textContent = `账号：${a.owner_name}（填 0 表示不限）`;
+  document.getElementById('tmThreshold').value = a.min_price_amount > 0 ? `${a.min_price_amount}${sfx}` : '0';
+  document.getElementById('threshModal').classList.add('show');
+}
+
+async function submitThreshold() {
+  const ak = document.getElementById('tmAccountKey').value;
+  const threshold = document.getElementById('tmThreshold').value.trim() || '0';
+  try {
+    const res = await apiPost('accounts/threshold', {account_key: ak, threshold});
+    closeModal('threshModal');
+    showToast(`门槛已更新：${res.threshold_text}`);
+    await loadAccounts();
+  } catch (e) { showToast('保存失败：' + e.message); }
+}
+
+async function remindAccount(ak, btn) {
+  btn.disabled = true;
+  try {
+    const res = await apiPost('accounts/remind', {account_key: ak});
+    showToast(`已私聊提醒 ${res.owner_name}`);
+  } catch (e) { showToast('提醒失败：' + e.message); }
+  finally { btn.disabled = false; }
+}
+
+async function deleteAccount(ak) {
+  const a = stateAccounts.find(x => x.account_key === ak);
+  const name = a ? a.owner_name : ak;
+  const ok = await showConfirm('清除用户数据', `确定清除「${name}」的 POESESSID、历史记录及订阅吗？`, '确认清除');
+  if (!ok) return;
+  try {
+    await apiPost('accounts/delete', {account_key: ak});
+    showToast(`已清除：${name}`);
+    await refreshAll();
+  } catch (e) { showToast('清除失败：' + e.message); }
+}
+
+async function refreshLeagueNow() {
+  try {
+    const res = await apiPost('refresh-league', {});
+    showToast(`已刷新赛季：${res.league}`);
+    await refreshAll();
+  } catch (e) { showToast('刷新失败：' + e.message); }
+}
+
+async function refreshAll() {
+  try {
+    await Promise.all([loadOverview(), loadAccounts(), loadTrades()]);
+  } catch (e) { showToast('刷新异常：' + e.message); }
+}
+
+async function boot() {
+  if (!getAstrBridge() && window.parent !== window) {
+    for (let i = 0; i < 20 && !getAstrBridge(); i++) {
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+  const bridge = getAstrBridge();
+  if (bridge) {
+    try { await bridge.ready(); } catch (_) {}
+  }
+  await refreshAll();
+}
+
+setInterval(() => {
+  const anyModal = !!document.querySelector('.modal-bg.show');
+  if (document.getElementById('autoRefresh').checked && !anyModal) refreshAll();
+}, 20000);
+
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
+</script>
+</body>
+</html>
